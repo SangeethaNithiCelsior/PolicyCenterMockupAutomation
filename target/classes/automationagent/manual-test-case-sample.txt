@@ -1,0 +1,8 @@
+Login to application
+
+1. Open the login page
+2. Enter username 'user1'
+3. Enter password 'pass123'
+4. Click the Sign in button
+5. Verify that the dashboard is displayed
+Expected: User is redirected to the dashboard page

@@ -1,0 +1,19 @@
+# Maven / Java
+target/
+*.class
+
+# Logs
+*.log
+
+# OS / IDE
+.vscode/
+*.iml
+.classpath
+
+# Binaries
+chromedriver
+chromedriver.exe
+
+# Misc
+.DS_Store
+``

@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Automation Agent</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #1e1e2e;
+      --surface:   #181825;
+      --surface2:  #11111b;
+      --overlay:   #313244;
+      --text:      #cdd6f4;
+      --subtext:   #a6adc8;
+      --blue:      #89b4fa;
+      --green:     #a6e3a1;
+      --yellow:    #f9e2af;
+      --red:       #f38ba8;
+      --mauve:     #cba6f7;
+      --peach:     #fab387;
+      --border:    #45475a;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: grid;
+      grid-template-rows: 56px 1fr 280px;
+      grid-template-columns: 260px 1fr;
+      grid-template-areas:
+        "header  header"
+        "sidebar main"
+        "console console";
+      overflow: hidden;
+    }
+
+    /* ── Header ─────────────────────────────────────────────── */
+    header {
+      grid-area: header;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      gap: 16px;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--blue);
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+    .logo svg { flex-shrink: 0; }
+    header .spacer { flex: 1; }
+
+    #statusBadge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: 20px;
+      background: var(--overlay);
+      border: 1px solid var(--border);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--subtext);
+      transition: background 0.3s;
+    }
+    .dot.idle    { background: var(--subtext); }
+    .dot.running { background: var(--yellow); animation: pulse 1s infinite; }
+    .dot.success { background: var(--green); }
+    .dot.failed  { background: var(--red); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.3; }
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: opacity 0.2s, transform 0.1s;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled)  { opacity: 0.85; }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-primary { background: var(--blue);  color: #1e1e2e; }
+    .btn-success { background: var(--green); color: #1e1e2e; }
+    .btn-danger  { background: var(--red);   color: #1e1e2e; }
+    .btn-ghost   { background: var(--overlay); color: var(--text); border: 1px solid var(--border); }
+    .btn-mauve   { background: var(--mauve); color: #1e1e2e; }
+
+    /* ── Run picker (dropdown + button group) ──────────────── */
+    .run-picker {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--overlay);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 6px 3px 4px;
+    }
+    #testClassSelect {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 12.5px;
+      outline: none;
+      cursor: pointer;
+      max-width: 220px;
+      min-width: 160px;
+    }
+    #testClassSelect option {
+      background: var(--surface2);
+      color: var(--text);
+    }
+    .run-picker .btn {
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+
+    /* ── Test result summary bar ───────────────────────────── */
+    #resultBar {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 16px;
+      font-size: 12.5px;
+      font-weight: 600;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+      background: var(--surface2);
+    }
+    #resultBar.pass  { color: var(--green); border-top-color: var(--green); }
+    #resultBar.fail  { color: var(--red);   border-top-color: var(--red); }
+    #resultBar span.badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: var(--overlay); padding: 2px 8px; border-radius: 20px;
+      font-size: 11.5px;
+    }
+
+    /* ── Run picker (dropdown + button group) ──────────────── */
+    .run-picker {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--overlay);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 6px 3px 4px;
+    }
+    #testClassSelect {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 12.5px;
+      outline: none;
+      cursor: pointer;
+      max-width: 220px;
+      min-width: 160px;
+    }
+    #testClassSelect option {
+      background: var(--surface2);
+      color: var(--text);
+    }
+    .run-picker .btn {
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+
+    /* ── Test result summary bar ───────────────────────────── */
+    #resultBar {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 16px;
+      font-size: 12.5px;
+      font-weight: 600;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+      background: var(--surface2);
+    }
+    #resultBar.pass  { color: var(--green); border-top-color: var(--green); }
+    #resultBar.fail  { color: var(--red);   border-top-color: var(--red); }
+    #resultBar span.badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: var(--overlay); padding: 2px 8px; border-radius: 20px;
+      font-size: 11.5px;
+    }
+
+    /* ── Sidebar ─────────────────────────────────────────────── */
+    aside {
+      grid-area: sidebar;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sidebar-header {
+      padding: 12px 14px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--subtext);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    #newBtn {
+      padding: 3px 8px;
+      font-size: 11px;
+      border-radius: 4px;
+    }
+    #fileList {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 0;
+    }
+    .file-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      cursor: pointer;
+      border-left: 3px solid transparent;
+      font-size: 13px;
+      transition: background 0.15s;
+      user-select: none;
+      overflow: hidden;
+    }
+    .file-item:hover   { background: var(--overlay); }
+    .file-item.active  { background: var(--overlay); border-left-color: var(--blue); color: var(--blue); }
+    .file-item span    { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-icon { flex-shrink: 0; opacity: 0.6; }
+
+    .empty-state {
+      padding: 24px 14px;
+      text-align: center;
+      color: var(--subtext);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    /* ── Main Editor ─────────────────────────────────────────── */
+    main {
+      grid-area: main;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg);
+    }
+    .editor-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface2);
+      flex-shrink: 0;
+    }
+    #fileNameInput {
+      flex: 1;
+      background: var(--overlay);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s;
+      min-width: 0;
+    }
+    #fileNameInput:focus { border-color: var(--blue); }
+    #fileNameInput::placeholder { color: var(--subtext); }
+
+    #editorArea {
+      flex: 1;
+      resize: none;
+      background: var(--bg);
+      color: var(--text);
+      border: none;
+      outline: none;
+      padding: 16px;
+      font-family: 'Cascadia Code', 'Fira Code', 'Courier New', monospace;
+      font-size: 13.5px;
+      line-height: 1.65;
+      tab-size: 2;
+    }
+    #editorArea::placeholder { color: var(--border); }
+
+    /* ── Console ─────────────────────────────────────────────── */
+    #consolePanel {
+      grid-area: console;
+      background: var(--surface2);
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .console-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 14px;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .console-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--subtext);
+    }
+    .console-header .spacer { flex: 1; }
+    #clearLogBtn { padding: 3px 10px; font-size: 11px; border-radius: 4px; }
+
+    #consoleOutput {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 16px 12px;
+      font-family: 'Cascadia Code', 'Fira Code', 'Courier New', monospace;
+      font-size: 12.5px;
+      line-height: 1.55;
+      background: var(--surface2);
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .log-line { display: block; }
+    .log-info    { color: var(--text); }
+    .log-success { color: var(--green); }
+    .log-error   { color: var(--red); }
+    .log-warn    { color: var(--yellow); }
+    .log-cmd     { color: var(--blue); font-weight: 600; }
+    .log-build   { color: var(--mauve); }
+
+    #consoleOutput:empty::before {
+      content: 'Console output will appear here…';
+      color: var(--border);
+    }
+
+    /* ── Scrollbars ──────────────────────────────────────────── */
+    ::-webkit-scrollbar            { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track      { background: transparent; }
+    ::-webkit-scrollbar-thumb      { background: var(--border); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--subtext); }
+
+    /* ── Toast / Notification ────────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--overlay);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 13px;
+      color: var(--text);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.25s, transform 0.25s;
+      pointer-events: none;
+      z-index: 100;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+    #toast.success { border-color: var(--green); color: var(--green); }
+    #toast.error   { border-color: var(--red);   color: var(--red); }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ──────────────────────────────────────────────────── -->
+<header>
+  <div class="logo">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+      <path d="M2 17l10 5 10-5"/>
+      <path d="M2 12l10 5 10-5"/>
+    </svg>
+    Automation Agent
+  </div>
+
+  <div class="spacer"></div>
+
+  <div id="statusBadge">
+    <div class="dot idle" id="statusDot"></div>
+    <span id="statusText">Idle</span>
+  </div>
+
+  <button class="btn btn-primary" id="generateBtn" disabled>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+    Generate Script
+  </button>
+
+  <div class="run-picker" id="runPicker">
+    <select id="testClassSelect" title="Select a generated test class to run">
+      <option value="">— Select test to run —</option>
+    </select>
+    <button class="btn btn-mauve" id="runThisTestBtn" disabled>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+      Run
+    </button>
+    <button class="btn btn-ghost" id="refreshTestsBtn" title="Refresh test list">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+    </button>
+  </div>
+
+  <button class="btn btn-success" id="runTestsBtn">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Run All Tests
+  </button>
+</header>
+
+<!-- ── Sidebar ──────────────────────────────────────────────────── -->
+<aside>
+  <div class="sidebar-header">
+    <span>Test Cases</span>
+    <button class="btn btn-ghost" id="newBtn">+ New</button>
+  </div>
+  <div id="fileList"></div>
+</aside>
+
+<!-- ── Main Editor ───────────────────────────────────────────────── -->
+<main>
+  <div class="editor-toolbar">
+    <input type="text" id="fileNameInput" placeholder="test-case-name.txt" spellcheck="false" />
+    <button class="btn btn-ghost" id="saveBtn">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      Save
+    </button>
+    <button class="btn btn-ghost" id="refreshFilesBtn" title="Refresh file list">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+    </button>
+  </div>
+  <textarea id="editorArea"
+    placeholder="Write or paste your manual test case here, then click 'Save' and 'Generate Script'."
+    spellcheck="false"></textarea>
+</main>
+
+<!-- ── Console ───────────────────────────────────────────────────── -->
+<div id="consolePanel">
+  <div class="console-header">
+    <span class="console-title">Console Output</span>
+    <div class="spacer"></div>
+    <button class="btn btn-ghost" id="clearLogBtn">Clear</button>
+  </div>
+  <div id="resultBar"></div>
+  <div id="consoleOutput"></div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+  // ── State ────────────────────────────────────────────────────────
+  let selectedFile       = null;
+  let lastGeneratedClass = null;
+  let logOffset          = 0;
+  let pollTimer          = null;
+  let currentStatus      = 'idle';
+
+  // ── DOM refs ──────────────────────────────────────────────────────
+  const fileList      = document.getElementById('fileList');
+  const fileNameInput = document.getElementById('fileNameInput');
+  const editorArea    = document.getElementById('editorArea');
+  const consoleOutput = document.getElementById('consoleOutput');
+  const generateBtn      = document.getElementById('generateBtn');
+  const runThisTestBtn   = document.getElementById('runThisTestBtn');
+  const testClassSelect  = document.getElementById('testClassSelect');
+  const refreshTestsBtn  = document.getElementById('refreshTestsBtn');
+  const runTestsBtn      = document.getElementById('runTestsBtn');
+  const resultBar        = document.getElementById('resultBar');
+  const saveBtn       = document.getElementById('saveBtn');
+  const newBtn        = document.getElementById('newBtn');
+  const clearLogBtn   = document.getElementById('clearLogBtn');
+  const refreshBtn    = document.getElementById('refreshFilesBtn');
+  const statusDot     = document.getElementById('statusDot');
+  const statusText    = document.getElementById('statusText');
+  const toast         = document.getElementById('toast');
+
+  // ── API helpers ───────────────────────────────────────────────────
+  async function api(path, options = {}) {
+    const resp = await fetch(path, options);
+    if (!resp.ok && resp.status !== 202) {
+      const text = await resp.text().catch(() => '');
+      throw new Error(`HTTP ${resp.status}: ${text}`);
+    }
+    const ct = resp.headers.get('content-type') || '';
+    return ct.includes('json') ? resp.json() : resp.text();
+  }
+
+  // ── File list ─────────────────────────────────────────────────────
+  async function loadFiles() {
+    try {
+      const files = await api('/api/test-cases');
+      fileList.innerHTML = '';
+      if (!files.length) {
+        fileList.innerHTML = `<div class="empty-state">No test cases yet.<br/>Click <b>+ New</b> to create one.</div>`;
+        return;
+      }
+      files.forEach(name => {
+        const item = document.createElement('div');
+        item.className = 'file-item' + (name === selectedFile ? ' active' : '');
+        item.innerHTML = `
+          <svg class="file-icon" width="14" height="14" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+          </svg>
+          <span title="${esc(name)}">${esc(name)}</span>`;
+        item.addEventListener('click', () => selectFile(name));
+        fileList.appendChild(item);
+      });
+    } catch (e) {
+      showToast('Failed to load files: ' + e.message, 'error');
+    }
+  }
+
+  // ── Generated test dropdown ───────────────────────────────────────
+  async function loadGeneratedTests(selectValue) {
+    try {
+      const classes = await api('/api/generated-tests');
+      const prev = selectValue || testClassSelect.value;
+      testClassSelect.innerHTML = '<option value="">— Select test to run —</option>';
+      classes.forEach(cls => {
+        const opt = document.createElement('option');
+        opt.value = cls;
+        opt.textContent = cls;
+        testClassSelect.appendChild(opt);
+      });
+      // Restore selection if still available
+      if (prev && classes.includes(prev)) testClassSelect.value = prev;
+      updateRunBtn();
+    } catch (_) { /* non-fatal */ }
+  }
+
+  function updateRunBtn() {
+    const busy = (currentStatus === 'generating' || currentStatus === 'running');
+    runThisTestBtn.disabled = busy || !testClassSelect.value;
+  }
+
+  testClassSelect.addEventListener('change', updateRunBtn);
+  refreshTestsBtn.addEventListener('click', () => loadGeneratedTests());
+
+  async function selectFile(name) {
+    try {
+      const content = await api(`/api/file?name=${encodeURIComponent(name)}`);
+      selectedFile = name;
+      fileNameInput.value = name;
+      editorArea.value = content;
+      generateBtn.disabled = false;
+      refreshFileHighlight();
+      // Auto-select the matching generated test class in the dropdown if it exists
+      const candidate = nameToClass(name);
+      if (candidate && testClassSelect.querySelector(`option[value="${CSS.escape(candidate)}"]`)) {
+        testClassSelect.value = candidate;
+      }
+      updateRunBtn();
+    } catch (e) {
+      showToast('Failed to load file: ' + e.message, 'error');
+    }
+  }
+
+  function refreshFileHighlight() {
+    document.querySelectorAll('.file-item').forEach(el => {
+      const nameSpan = el.querySelector('span');
+      el.classList.toggle('active', nameSpan && nameSpan.title === selectedFile);
+    });
+  }
+
+  // ── New file ──────────────────────────────────────────────────────
+  newBtn.addEventListener('click', () => {
+    selectedFile = null;
+    fileNameInput.value = '';
+    editorArea.value = '';
+    generateBtn.disabled = true;
+    refreshFileHighlight();
+    fileNameInput.focus();
+  });
+
+  // ── Save file ─────────────────────────────────────────────────────
+  saveBtn.addEventListener('click', async () => {
+    const name    = fileNameInput.value.trim();
+    const content = editorArea.value;
+    if (!name) { showToast('Please enter a file name', 'error'); return; }
+    if (!content.trim()) { showToast('Test case content is empty', 'error'); return; }
+
+    try {
+      const result = await api('/api/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, content })
+      });
+      selectedFile = result.name;
+      fileNameInput.value = result.name;
+      generateBtn.disabled = false;
+      showToast('Saved: ' + result.name, 'success');
+      await loadFiles();
+    } catch (e) {
+      showToast('Save failed: ' + e.message, 'error');
+    }
+  });
+
+  // ── Generate Script ───────────────────────────────────────────────
+  generateBtn.addEventListener('click', async () => {
+    if (!selectedFile) { showToast('No test case selected', 'error'); return; }
+    if (currentStatus === 'generating' || currentStatus === 'running') {
+      showToast('An operation is already running', 'error'); return;
+    }
+    try {
+      await api('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file: selectedFile })
+      });
+      logOffset = 0;
+      lastGeneratedClass = null;
+      consoleOutput.innerHTML = '';
+      resultBar.style.display = 'none';
+      startPolling();
+      showToast('Generating test script for: ' + selectedFile);
+    } catch (e) {
+      showToast('Generate failed: ' + e.message, 'error');
+    }
+  });
+
+  // ── Run This Test (from dropdown) ────────────────────────────────
+  runThisTestBtn.addEventListener('click', async () => {
+    const className = testClassSelect.value;
+    if (!className) { showToast('Please select a test from the dropdown', 'error'); return; }
+    if (currentStatus === 'generating' || currentStatus === 'running') {
+      showToast('An operation is already running', 'error'); return;
+    }
+    try {
+      const result = await api('/api/run-test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ className })
+      });
+      logOffset = 0;
+      consoleOutput.innerHTML = '';
+      resultBar.style.display = 'none';
+      startPolling();
+      showToast('Running: ' + result.className);
+    } catch (e) {
+      showToast('Failed to run test: ' + e.message, 'error');
+    }
+  });
+
+  // ── Run Tests ─────────────────────────────────────────────────────
+  runTestsBtn.addEventListener('click', async () => {
+    if (currentStatus === 'generating' || currentStatus === 'running') {
+      showToast('An operation is already running', 'error'); return;
+    }
+    try {
+      await api('/api/run-tests', { method: 'POST' });
+      logOffset = 0;
+      consoleOutput.innerHTML = '';
+      resultBar.style.display = 'none';
+      startPolling();
+      showToast('Running all tests…');
+    } catch (e) {
+      showToast('Failed to start tests: ' + e.message, 'error');
+    }
+  });
+
+  // ── Refresh ───────────────────────────────────────────────────────
+  refreshBtn.addEventListener('click', loadFiles);
+
+  // ── Clear log ─────────────────────────────────────────────────────
+  clearLogBtn.addEventListener('click', async () => {
+    await api('/api/clear-log', { method: 'POST' });
+    consoleOutput.innerHTML = '';
+    logOffset = 0;
+    setStatus('idle');
+  });
+
+  // ── Log polling ───────────────────────────────────────────────────
+  function startPolling() {
+    stopPolling();
+    pollTimer = setInterval(pollLog, 800);
+  }
+
+  function stopPolling() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  }
+
+  async function pollLog() {
+    try {
+      const data = await api(`/api/log?from=${logOffset}`);
+      setStatus(data.status);
+
+      if (data.lines && data.lines.length > 0) {
+        data.lines.forEach(line => appendLog(line));
+        logOffset = data.total;
+      }
+
+      if (!data.running && (data.status === 'success' || data.status === 'failed' || data.status === 'idle')) {
+        // Fetch any remaining lines one last time then stop
+        setTimeout(async () => {
+          const final = await api(`/api/log?from=${logOffset}`);
+          if (final.lines && final.lines.length > 0) {
+            final.lines.forEach(line => appendLog(line));
+            logOffset = final.total;
+          }
+          stopPolling();
+          if (final.status === 'success') {
+            showToast('Completed successfully!', 'success');
+            await loadFiles();
+            // After generate, auto-select the newly created class in the dropdown
+            const autoSel = selectedFile ? nameToClass(selectedFile) : null;
+            await loadGeneratedTests(autoSel);
+            parseTestResults();
+          } else if (final.status === 'failed') {
+            showToast('Operation failed. Check console output.', 'error');
+            parseTestResults();
+          }
+        }, 500);
+        stopPolling();
+      }
+    } catch (e) {
+      // silent — server might be momentarily busy
+    }
+  }
+
+  function appendLog(text) {
+    const span = document.createElement('span');
+    span.className = 'log-line ' + classifyLine(text);
+    span.textContent = text;
+    consoleOutput.appendChild(span);
+    consoleOutput.appendChild(document.createTextNode('\n'));
+    consoleOutput.scrollTop = consoleOutput.scrollHeight;
+  }
+
+  function classifyLine(line) {
+    if (!line) return 'log-info';
+    if (line.startsWith('►') || line.startsWith('[generate]') || line.startsWith('[run-tests]')) return 'log-cmd';
+    if (line.includes('BUILD SUCCESS') || line.startsWith('✔')) return 'log-success';
+    if (line.includes('BUILD FAILURE') || line.includes('ERROR') || line.startsWith('✘') || line.startsWith('[ERROR]')) return 'log-error';
+    if (line.includes('WARNING') || line.includes('WARN')) return 'log-warn';
+    if (line.startsWith('[INFO]') || line.match(/^\[.*\]/)) return 'log-build';
+    return 'log-info';
+  }
+
+  // ── Status ────────────────────────────────────────────────────────
+  function setStatus(status) {
+    currentStatus = status;
+    statusDot.className = 'dot ' + status;
+    const labels = { idle: 'Idle', generating: 'Generating…', running: 'Running Tests…', success: 'Success', failed: 'Failed' };
+    statusText.textContent = labels[status] || status;
+
+    const busy = (status === 'generating' || status === 'running');
+    generateBtn.disabled = busy || !selectedFile;
+    runTestsBtn.disabled = busy;
+    testClassSelect.disabled = busy;
+    refreshTestsBtn.disabled = busy;
+    updateRunBtn();
+  }
+
+  // ── Toast ──────────────────────────────────────────────────────────
+  let toastTimer = null;
+  function showToast(msg, type = 'info') {
+    clearTimeout(toastTimer);
+    toast.textContent = msg;
+    toast.className = 'show ' + (type === 'success' ? 'success' : type === 'error' ? 'error' : '');
+    toastTimer = setTimeout(() => { toast.className = ''; }, 3000);
+  }
+
+  // ── Derive Java class name from .txt filename ─────────────────────
+  // Mirrors AutomationScriptGenerator.sanitizeClassName() logic.
+  function nameToClass(fileName) {
+    const base = fileName.replace(/\.txt$/i, '');
+    return base.replace(/[^A-Za-z0-9]/g, ' ').trim()
+      .split(/\s+/).filter(Boolean)
+      .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join('') + 'Test';
+  }
+
+  // ── Parse test result summary from console lines ──────────────────
+  function parseTestResults() {
+    const lines = Array.from(consoleOutput.querySelectorAll('.log-line'))
+      .map(el => el.textContent);
+
+    // Look for Maven Surefire summary: "Tests run: X, Failures: Y, Errors: Z, Skipped: W"
+    const summaryLine = lines.find(l => /Tests run:/i.test(l));
+    if (!summaryLine) { resultBar.style.display = 'none'; return; }
+
+    const run      = parseInt(summaryLine.match(/Tests run:\s*(\d+)/i)?.[1]  ?? '0');
+    const failures = parseInt(summaryLine.match(/Failures:\s*(\d+)/i)?.[1]   ?? '0');
+    const errors   = parseInt(summaryLine.match(/Errors:\s*(\d+)/i)?.[1]     ?? '0');
+    const skipped  = parseInt(summaryLine.match(/Skipped:\s*(\d+)/i)?.[1]    ?? '0');
+    const passed   = run - failures - errors;
+    const allPass  = failures === 0 && errors === 0;
+
+    resultBar.className = allPass ? 'pass' : 'fail';
+    resultBar.innerHTML = `
+      ${allPass
+        ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> All Passed'
+        : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> Test Results'}
+      <span class="badge" style="color:var(--green)">✔ ${passed} passed</span>
+      ${failures > 0 ? `<span class="badge" style="color:var(--red)">✘ ${failures} failed</span>` : ''}
+      ${errors   > 0 ? `<span class="badge" style="color:var(--peach)">⚠ ${errors} error${errors>1?'s':''}</span>` : ''}
+      ${skipped  > 0 ? `<span class="badge" style="color:var(--subtext)">⊘ ${skipped} skipped</span>` : ''}
+      <span class="badge" style="color:var(--subtext)">${run} total</span>`;
+    resultBar.style.display = 'flex';
+  }
+
+  // ── Utilities ──────────────────────────────────────────────────────
+  function esc(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── Init ───────────────────────────────────────────────────────────
+  (async () => {
+    await loadFiles();
+    await loadGeneratedTests();
+    try {
+      const s = await api('/api/status');
+      setStatus(s.status);
+      if (s.running) startPolling();
+    } catch (_) {}
+  })();
+</script>
+</body>
+</html>
